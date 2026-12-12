@@ -8,6 +8,16 @@
 #include "Array.hpp"
 
 namespace {
+struct CopyOnly {
+  explicit CopyOnly(int value) noexcept : value(value) {}
+  CopyOnly(const CopyOnly&) = default;
+  CopyOnly(CopyOnly&&) = delete;
+  CopyOnly& operator=(const CopyOnly&) = delete;
+  CopyOnly& operator=(CopyOnly&&) = delete;
+
+  int value;
+};
+
 struct Tracked {
   static inline int constructions = 0;
   static inline int destructions = 0;
@@ -124,6 +134,28 @@ TEST(ArrayInsertion, InsertFromSameArray) {
   EXPECT_EQ(array[1], "A");
   EXPECT_EQ(array[2], "B");
 }
+TEST(ArrayInsertion, InsertsCopyOnlyElements) {
+  Array<CopyOnly> array(3);
+  array.insert(CopyOnly(10));
+  array.insert(CopyOnly(30));
+  const CopyOnly* const original_buffer = array.begin();
+
+  EXPECT_EQ(array.insert(1, CopyOnly(20)), 1u);
+  ASSERT_EQ(array.size(), 3u);
+  EXPECT_EQ(array.capacity(), 3u);
+  EXPECT_EQ(array.begin(), original_buffer);
+  EXPECT_EQ(array[0].value, 10);
+  EXPECT_EQ(array[1].value, 20);
+  EXPECT_EQ(array[2].value, 30);
+
+  EXPECT_EQ(array.insert(0, array[2]), 0u);
+  ASSERT_EQ(array.size(), 4u);
+  EXPECT_EQ(array.capacity(), 6u);
+  EXPECT_EQ(array[0].value, 30);
+  EXPECT_EQ(array[1].value, 10);
+  EXPECT_EQ(array[2].value, 20);
+  EXPECT_EQ(array[3].value, 30);
+}
 // ArrayRemoval
 TEST(ArrayRemoval, RemoveFromMiddle) {
   Array<int> array(4);
@@ -148,6 +180,24 @@ TEST(ArrayRemoval, RemoveOnlyElement) {
 
   EXPECT_EQ(array.size(), 0u);
   EXPECT_EQ(array.capacity(), 4u);
+}
+TEST(ArrayRemoval, RemovesFirstAndLastWithoutAssignment) {
+  Array<CopyOnly> array(3);
+  array.insert(CopyOnly(10));
+  array.insert(CopyOnly(20));
+  array.insert(CopyOnly(30));
+  const CopyOnly* const original_buffer = array.begin();
+
+  array.remove(0);
+  ASSERT_EQ(array.size(), 2u);
+  EXPECT_EQ(array[0].value, 20);
+  EXPECT_EQ(array[1].value, 30);
+
+  array.remove(array.size() - 1);
+  ASSERT_EQ(array.size(), 1u);
+  EXPECT_EQ(array[0].value, 20);
+  EXPECT_EQ(array.capacity(), 3u);
+  EXPECT_EQ(array.begin(), original_buffer);
 }
 // ArrayCopy
 TEST(ArrayCopy, CopyConstructor) {

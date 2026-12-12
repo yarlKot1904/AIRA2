@@ -79,17 +79,20 @@ class Array final {
     if (size_ == capacity_) {
       T tmp(value);
       Reallocate(NextCapacity());
-      ::new (static_cast<void*>(data_ + size_)) T(std::move(tmp));
+      ::new (static_cast<void*>(data_ + size_))
+          T(std::move_if_noexcept(tmp));
     } else {
       ::new (static_cast<void*>(data_ + size_)) T(value);
     }
     return size_++;
   }
 
-  size_type insert(size_type index, const T& value) noexcept {
-    assert(index <= size_);
+  size_type insert(int index, const T& value) noexcept {
+    assert(index >= 0);
+    const size_type position = static_cast<size_type>(index);
+    assert(position <= size_);
 
-    if (index == size_) {
+    if (position == size_) {
       return insert(value);
     }
 
@@ -98,23 +101,26 @@ class Array final {
       Reallocate(NextCapacity());
     }
 
-    ::new (static_cast<void*>(data_ + size_)) T(std::move(data_[size_ - 1]));
-    for (size_type i = size_ - 1; i > index; --i) {
-      data_[i] = std::move(data_[i - 1]);
+    for (size_type i = size_; i > position; --i) {
+      ::new (static_cast<void*>(data_ + i))
+          T(std::move_if_noexcept(data_[i - 1]));
+      data_[i - 1].~T();
     }
-    data_[index] = std::move(tmp);
+    ::new (static_cast<void*>(data_ + position)) T(std::move_if_noexcept(tmp));
 
     ++size_;
-    return index;
+    return position;
   }
 
   void remove(size_type index) noexcept {
     assert(index < size_);
 
+    data_[index].~T();
     for (size_type i = index; i + 1 < size_; ++i) {
-      data_[i] = std::move(data_[i + 1]);
+      ::new (static_cast<void*>(data_ + i))
+          T(std::move_if_noexcept(data_[i + 1]));
+      data_[i + 1].~T();
     }
-    data_[size_ - 1].~T();
     --size_;
   }
 
@@ -152,7 +158,7 @@ class Array final {
 
   const T* begin() const noexcept { return data_; }
 
-  const T* end() const noexcept { return size_ == 0 ? data_ : data_ + size_; }
+  const T* end() const noexcept { data_ + size_; }
 
   const T* cbegin() const noexcept { return begin(); }
 
@@ -213,7 +219,8 @@ class Array final {
   void Reallocate(size_type new_capacity) noexcept {
     T* new_data = Allocate(new_capacity);
     for (size_type i = 0; i < size_; ++i) {
-      ::new (static_cast<void*>(new_data + i)) T(std::move(data_[i]));
+      ::new (static_cast<void*>(new_data + i))
+          T(std::move_if_noexcept(data_[i]));
     }
 
     DestroyRange(data_, size_);

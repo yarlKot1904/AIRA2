@@ -19,30 +19,6 @@ target_compile_features(DynamicArray INTERFACE
     cxx_std_20
 )
 
-# Example application
-add_executable(ArrayExample
-    examples/main.cpp
-)
-
-target_link_libraries(ArrayExample PRIVATE
-    DynamicArray
-)
-
-# Compiler warnings
-if(MSVC)
-    target_compile_options(ArrayExample PRIVATE
-        /W4
-        /permissive-
-        /utf-8
-    )
-else()
-    target_compile_options(ArrayExample PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-    )
-endif()
-
 include(CTest)
 
 if(BUILD_TESTING)
